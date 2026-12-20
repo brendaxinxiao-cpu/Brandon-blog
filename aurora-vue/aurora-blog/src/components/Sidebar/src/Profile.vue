@@ -63,7 +63,7 @@ export default defineComponent({
     const appStore = useAppStore()
     const { t } = useI18n()
     return {
-      default: 'https://static.linhaojun.top/aurora/config/52a81cd2772167b645569342e81ce312.jpg',
+      default: 'http://43.139.138.244:9000/blog/blog/config/IMG_0931.jpeg',
       avatarClass: computed(() => {
         return {
           'ob-avatar': true,

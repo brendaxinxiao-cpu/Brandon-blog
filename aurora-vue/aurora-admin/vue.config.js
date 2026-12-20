@@ -3,13 +3,14 @@ const path = require('path')
 function resolve(dir) {
   return path.join(__dirname, dir)
 }
+const apiTarget = process.env.VUE_APP_API_PROXY_TARGET || 'http://localhost:8080'
 module.exports = defineConfig({
   transpileDependencies: true,
   productionSourceMap: false,
   devServer: {
     proxy: {
       '/api': {
-        target: 'https://www.linhaojun.top/api',
+        target: apiTarget,
         changeOrigin: true,
         pathRewrite: {
           '^/api': ''

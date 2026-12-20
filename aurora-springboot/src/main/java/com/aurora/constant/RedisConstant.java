@@ -24,4 +24,10 @@ public interface RedisConstant {
 
     String ARTICLE_ACCESS = "article_access:";
 
+    String SSO_AUTH_CODE_KEY = "sso:auth_code:";
+
+    String SSO_ACCESS_TOKEN_KEY = "sso:access_token:";
+
+    String SSO_REFRESH_TOKEN_KEY = "sso:refresh_token:";
+
 }
