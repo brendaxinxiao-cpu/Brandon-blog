@@ -52,6 +52,36 @@
 - [ ] 后台vue3重构
 - [ ] 后端提供轻量化选择
 
+## 推送 master 自动发布到腾讯云
+
+`.github/workflows/aurora.yml` 在推送到 `master` 后运行。首次推送前完成以下设置。
+
+1. 为 Actions 单独生成一对无口令的 SSH 部署密钥，例如在本地执行 `ssh-keygen -t ed25519 -f ~/.ssh/aurora_actions -C aurora-actions`。文件名已存在时请换一个新名称。
+2. 通过已有的服务器管理连接，把 `aurora_actions.pub` 的完整公钥追加到腾讯云服务器的 `/root/.ssh/authorized_keys`，保留原有条目。该密钥拥有 root 权限，请限制能修改生产工作流及推送到 master 的人员。
+3. 在 GitHub 仓库的 Settings → Environments 中创建或打开 `production`，将部署分支限制为 `master`。在 Environment secrets 中添加 `TENCENT_SSH_KEY`，值为本地 `aurora_actions` 私钥的完整内容（含首尾两行）。不要把私钥提交到仓库。若启用人工审批，发布会等待批准。
+4. 确认提交包含两个 `tencent*.sh` 脚本、后端版本接口与 Maven 构建信息配置、管理端根路径配置及工作流。推送后到 Actions → Aurora Tencent deployment 查看发布编号。
+
+GitHub 使用 Java 8 和 Node.js 16 运行 `bash tencent.sh --bundle`。构建成功后，独立的发布任务检查 master 最新提交，校验压缩包和 SSH 主机公钥，通过 22 端口上传并运行 `tencent-activate.sh`。服务器需允许 GitHub 托管运行器通过 SSH 连接。更换服务器或主机密钥时，请通过可信的服务器控制台核对并更新工作流中的主机公钥。
+
+发布会短暂停止后端，保留服务器上的生产配置。切换后检查前后台静态资源、API 和版本号，失败时尝试回滚。旧容器和发布目录会保留，请定期检查磁盘空间。手动运行工作流时，仅选择 `master` 会发布，其他分支只构建。
+
+## 腾讯云现有站点的发布验证
+
+在仓库根目录用 Git Bash 执行。发布前可在服务器上运行 `curl -i http://127.0.0.1/api/deploy/version` 记录当前版本。首次部署此接口之前，旧版本返回 404。
+
+- `bash tencent.sh --build` 仅本地构建，不更改服务器。
+- `bash tencent.sh --bundle` 將發布包和啟動腳本保存在 `target/tencent/<發布編號>/`，供 MCP 等已認證的傳輸方式使用。這個選項本身不會上傳或切換服務。
+- `bash tencent.sh --publish` 重新构建并上传，短暂停止旧后端，切换前后台，检查 8080、80、90 三个入口。检查失败会尝试回滚。
+- 每次构建都会生成独立的 `Release ID`，即使源码未改也会产生新编号。以本次 **publish** 输出的编号为准。
+
+发布后在服务器上执行以下命令，确认返回的 `data.releaseId` 与本次发布编号一致。`data.builtAt` 是 UTC 构建时间。该接口标识运行中的后端构建，不查询 Git 远程分支。
+
+```bash
+curl -i http://127.0.0.1:8080/deploy/version
+curl -i http://127.0.0.1/api/deploy/version
+curl -i http://127.0.0.1:90/api/deploy/version
+```
+
 ## 快速开始
 
 一键安装

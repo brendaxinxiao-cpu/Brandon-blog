@@ -1,3 +1,5 @@
+# Safe template only. Runtime production config is mounted from the server at
+# /config/application-prod.yml and must not contain committed credentials.
 server:
   port: 8080
 
@@ -5,9 +7,9 @@ spring:
   datasource:
     type: com.zaxxer.hikari.HikariDataSource
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://43.139.138.244:3306/aurora?serverTimezone=Asia/Shanghai&allowMultiQueries=true
-    username: root
-    password: xiaoxinandkathy
+    url: jdbc:mysql://CHANGE_ME_DB_HOST:3306/aurora?serverTimezone=Asia/Shanghai&allowMultiQueries=true
+    username: CHANGE_ME_DB_USER
+    password: CHANGE_ME_DB_PASSWORD
     hikari:
       minimum-idle: 10
       idle-timeout: 180000
@@ -19,9 +21,9 @@ spring:
       connection-test-query: SELECT 1
 
   redis:
-    host: 43.139.138.244
+    host: CHANGE_ME_REDIS_HOST
     port: 6379
-    password: xiaoxinandkathy
+    password: CHANGE_ME_REDIS_PASSWORD
     database: 0
     lettuce:
       pool:
@@ -31,10 +33,10 @@ spring:
         max-wait: 10000
 
   rabbitmq:
-    host: 43.139.138.244
+    host: CHANGE_ME_RABBITMQ_HOST
     port: 5672
-    username: guest
-    password: guest
+    username: CHANGE_ME_RABBITMQ_USER
+    password: CHANGE_ME_RABBITMQ_PASSWORD
     listener:
       simple:
         retry:
@@ -44,12 +46,12 @@ spring:
 
   elasticsearch:
     rest:
-      uris: es的ip:9200
+      uris: CHANGE_ME_ELASTICSEARCH_URL:9200
 
   mail:
     host: smtp.163.com
-    username: 邮箱
-    password: 密码
+    username: CHANGE_ME_EMAIL
+    password: CHANGE_ME_EMAIL_PASSWORD
     default-encoding: UTF-8
     protocol: smtp
     port: 465
@@ -78,7 +80,7 @@ mybatis-plus:
     map-underscore-to-camel-case: true
 
 jwt:
-  secret: aurora
+  secret: CHANGE_ME_LONG_RANDOM_JWT_SECRET
 
 search:
   mode: mysql
@@ -86,23 +88,23 @@ search:
 upload:
   mode: minio
   oss:
-    url: http://Bucket域名/
-    endpoint: OSS配置endpoint
-    accessKeyId: OSS配置accessKeyId
-    accessKeySecret: OSS配置accessKeySecret
-    bucketName: OSS配置bucketName
+    url: CHANGE_ME_OSS_URL
+    endpoint: CHANGE_ME_OSS_ENDPOINT
+    accessKeyId: CHANGE_ME_OSS_ACCESS_KEY
+    accessKeySecret: CHANGE_ME_OSS_SECRET
+    bucketName: CHANGE_ME_OSS_BUCKET
   minio:
-    url: http://43.139.138.244:9000/blog/
-    endpoint: http://43.139.138.244:9000
-    accesskey: minioadmin
-    secretKey: xiaoxinandkathy
-    bucketName: blog
+    url: CHANGE_ME_MINIO_PUBLIC_URL
+    endpoint: CHANGE_ME_MINIO_ENDPOINT
+    accesskey: CHANGE_ME_MINIO_ACCESS_KEY
+    secretKey: CHANGE_ME_MINIO_SECRET_KEY
+    bucketName: CHANGE_ME_MINIO_BUCKET
 
 website:
-  url: https://前台域名
+  url: CHANGE_ME_FRONTEND_URL
 
 qq:
-  app-id: QQ APPID
+  app-id: CHANGE_ME_QQ_APP_ID
   check-token-url: https://graph.qq.com/oauth2.0/me?access_token={access_token}
   user-info-url: https://graph.qq.com/user/get_user_info?openid={openid}&access_token={access_token}&oauth_consumer_key={oauth_consumer_key}
 
@@ -113,10 +115,10 @@ sso:
   access-token-expire-seconds: 7200
   refresh-token-expire-seconds: 2592000
   clients:
-    - client-id: demo-client
-      client-secret: demo-secret
+    - client-id: CHANGE_ME_SSO_CLIENT_ID
+      client-secret: CHANGE_ME_SSO_CLIENT_SECRET
       redirect-uris:
-        - https://demo-client.com/callback
+        - CHANGE_ME_SSO_CALLBACK_URL
       scopes:
         - profile
         - email
