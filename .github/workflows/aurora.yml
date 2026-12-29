@@ -54,7 +54,8 @@ jobs:
     if: github.ref == 'refs/heads/master'
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A 99 MB archive can take over an hour on the runner-to-Tencent route.
+    timeout-minutes: 120
     environment: production
     env:
       RELEASE: ${{ needs.build.outputs.release }}
@@ -82,13 +83,31 @@ jobs:
           key=$(mktemp)
           trap 'rm -f "$key"' EXIT
           printf '%s\n' "$SSH_KEY" | tr -d '\r' > "$key"
-          unset SSH_KEY GH_TOKEN
+          unset SSH_KEY
           mkdir -p ~/.ssh
           echo '43.139.138.244 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEb1ZJlhMVEZHoD17XxIBLDDh5f1GSzO2y+rsjDjXQ1A' > ~/.ssh/known_hosts
-          opts=(-i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15)
+          opts=(-i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=4)
           target=root@43.139.138.244
           dir=/opt/aurora/releases/$RELEASE
-          ssh "${opts[@]}" "$target" "umask 077; mkdir -p /opt/aurora/releases && mkdir '$dir'"
-          scp "${opts[@]}" release.tar.gz "$target:$dir/"
+          echo "Preparing release $RELEASE on Tencent Cloud"
+          ssh "${opts[@]}" "$target" "umask 077; command -v rsync && mkdir -p '$dir' && test ! -e '$dir/blog.jar'"
+          # Keep incomplete transfers separate from the verified release archive.
+          for attempt in 1 2 3; do
+            echo "Uploading $RELEASE (attempt $attempt/3)"
+            if rsync --partial --checksum --no-whole-file --timeout=120 --info=progress2 \
+              -e "ssh ${opts[*]}" release.tar.gz "$target:$dir/release.tar.gz.part"; then
+              break
+            fi
+            if (( attempt == 3 )); then echo "::error::Release upload failed"; exit 1; fi
+            sleep 10
+          done
+          echo "Verifying remote archive"
+          ssh "${opts[@]}" "$target" "cd '$dir' && echo '$DIGEST  release.tar.gz.part' | sha256sum -c - && mv release.tar.gz.part release.tar.gz"
+          head_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)
+          if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
+            echo "::notice::Newer commit arrived during upload, skipping activation"
+            exit 0
+          fi
+          echo "Activating $RELEASE"
           ssh "${opts[@]}" "$target" "bash -s -- $RELEASE $DIGEST" < tencent-activate.sh
           echo "Deployed $GITHUB_SHA as $RELEASE" >> "$GITHUB_STEP_SUMMARY"
