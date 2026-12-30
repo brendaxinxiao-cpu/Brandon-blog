@@ -54,8 +54,8 @@ jobs:
     if: github.ref == 'refs/heads/master'
     needs: build
     runs-on: ubuntu-latest
-    # A 99 MB archive can take over an hour on the runner-to-Tencent route.
-    timeout-minutes: 120
+    # Allow up to 3 hours for slow runner-to-Tencent uploads and verification.
+    timeout-minutes: 180
     environment: production
     env:
       RELEASE: ${{ needs.build.outputs.release }}
