@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>统一登录 · Brandon Blog</title>
+  <link rel="stylesheet" href="/auth.css">
+</head>
+<body>
+<main>
+  <header><b>B</b> Brandon Blog</header>
+  <h1>统一登录</h1>
+  <p>使用博客账号登录，继续访问你的应用。</p>
+  <p role="alert" th:if="${notice}" th:text="${notice}"></p>
+  <p th:if="${param.logout}">你已退出统一登录。</p>
+  <form method="post" th:action="@{/login}">
+    <label>邮箱或用户名<input name="username" autocomplete="username" required autofocus></label>
+    <label>密码<input type="password" name="password" autocomplete="current-password" required></label>
+    <button type="submit">登录并继续</button>
+  </form>
+  <footer th:if="${!platforms.empty}">
+    <p>已有邮箱账号？请先用密码登录，再绑定第三方账号。未绑定时直接授权会创建独立账号。</p>
+    <a th:each="platform : ${platforms}" th:href="@{/oauth2/authorization/{id}(id=${platform.id})}"
+       th:text="|${platform.label} 登录|"></a>
+  </footer>
+</main>
+</body>
+</html>

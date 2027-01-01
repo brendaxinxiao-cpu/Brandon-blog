@@ -21,6 +21,7 @@ public interface RedisConstant {
     String UNIQUE_VISITOR = "unique_visitor";
 
     String LOGIN_USER = "login_user";
+    String BUSINESS_SESSION = "aurora:auth:business:";
 
     String ARTICLE_ACCESS = "article_access:";
 

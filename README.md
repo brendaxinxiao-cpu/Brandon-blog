@@ -82,6 +82,10 @@ curl -i http://127.0.0.1/api/deploy/version
 curl -i http://127.0.0.1:90/api/deploy/version
 ```
 
+## 统一登录（可选）
+
+博客与管理后台可接入独立的 [aurora-auth 认证中心](aurora-auth/README.md)，支持已有邮箱账号、GitHub 和 Gitee。认证中心需要 JDK 17 或更高版本，原业务后端仍使用 JDK 8。新入口默认关闭。启用后已有用户需要重新登录，部署前请先阅读数据库、签名密钥和回调地址配置说明。
+
 ## 快速开始
 
 一键安装

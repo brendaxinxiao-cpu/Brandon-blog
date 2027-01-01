@@ -49,6 +49,9 @@
       <el-form-item>
         <el-button type="primary" @click="login" size="large" class="mx-auto mt-3">登录</el-button>
       </el-form-item>
+      <el-form-item v-if="ssoEnabled">
+        <el-button class="mx-auto my-el-button" @click="loginSso">统一登录</el-button>
+      </el-form-item>
       <el-form-item>
         <el-button type="button" class="mx-auto my-el-button" @click="qqLogin">QQ登录</el-button>
       </el-form-item>
@@ -126,6 +129,7 @@ import ThemeToggle from '@/components/ToggleSwitch/ThemeToggle.vue'
 import api from '@/api/api'
 import SearchModel from '@/components/SearchModel.vue'
 import { useSearchStore } from '@/stores/search'
+import { ssoEnabled, startSso, finishSso, exitSso } from '../../../../../sso'
 import config from '@/config/config'
 import { useI18n } from 'vue-i18n'
 import emitter from '@/utils/mitt'
@@ -205,6 +209,7 @@ export default defineComponent({
           userStore.token = ''
           userStore.accessArticles = []
           sessionStorage.removeItem('token')
+          if (exitSso('blog')) return
           proxy.$notify({
             title: 'Success',
             message: '登出成功',
@@ -267,6 +272,15 @@ export default defineComponent({
       searchStore.setOpenModal(status)
     }
 
+    const ssoError = () => proxy.$notify({ type: 'error', message: '统一登录失败，请重试' })
+    const loginSso = () => startSso('blog').catch(ssoError)
+    finishSso('blog').then(user => {
+      if (!user) return
+      userStore.userInfo = user
+      sessionStorage.setItem('token', user.token)
+      userStore.token = user.token
+      reactiveDate.loginDialogVisible = false
+    }).catch(ssoError)
     const qqLogin = () => {
       userStore.currentUrl = route.path
       reactiveDate.loginDialogVisible = false
@@ -328,6 +342,8 @@ export default defineComponent({
       userInfo: toRef(userStore.$state, 'userInfo'),
       isMobile: toRef(commonStore.$state, 'isMobile'),
       login,
+      ssoEnabled,
+      loginSso,
       qqLogin,
       logout,
       handleClick,

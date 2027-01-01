@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>账号会话 · Brandon Blog</title>
+  <link rel="stylesheet" href="/auth.css">
+</head>
+<body>
+<main>
+  <header><b>B</b> Brandon Blog</header>
+  <h1 th:text="${manage ? '账号管理' : '退出统一登录'}"></h1>
+  <p role="alert" th:if="${notice}" th:text="${notice}"></p>
+  <p th:if="${manage and !canLink}">此账号没有可验证的邮箱密码，暂不支持管理绑定。</p>
+  <section th:if="${canLink and !platforms.empty}">
+    <p>使用原邮箱账号的密码确认绑定或解绑。第三方注册的独立账号不能直接合并。</p>
+    <form th:each="platform : ${platforms}" th:with="linked=${bindings.contains(platform.id)}"
+          method="post" th:action="@{/account/{action}/{id}(action=${linked ? 'unbind' : 'bind'},id=${platform.id})}">
+      <strong th:text="|${platform.label} · ${linked ? '已绑定' : '未绑定'}|"></strong>
+      <label>确认密码<input name="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit" th:text="|${linked ? '解除绑定' : '授权绑定'} ${platform.label}|"></button>
+    </form>
+  </section>
+  <p>确认后将退出当前浏览器的统一登录，并清除该账号在博客和后台共用的登录缓存。</p>
+  <form method="post" th:action="@{/logout}">
+    <button type="submit">退出统一登录</button>
+  </form>
+</main>
+</body>
+</html>

@@ -39,6 +39,7 @@
 </template>
 
 <script>
+import { exitSso } from '../../../../sso'
 import { resetRouter } from '@/router'
 export default {
   created() {
@@ -80,7 +81,7 @@ export default {
           this.$store.commit('logout')
           this.$store.commit('resetTab')
           resetRouter()
-          this.$router.push({ path: '/login' })
+          if (!exitSso('admin')) this.$router.push({ path: '/login' })
         })
       }
     },
