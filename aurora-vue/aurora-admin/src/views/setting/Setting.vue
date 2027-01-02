@@ -26,7 +26,10 @@
           </el-form>
         </div>
       </el-tab-pane>
-      <el-tab-pane label="修改密码" name="password">
+      <el-tab-pane v-if="issuer" label="统一账号" name="account">
+        <a :href="issuer">前往认证中心修改密码和管理绑定</a>
+      </el-tab-pane>
+      <el-tab-pane v-else label="修改密码" name="password">
         <el-form label-width="70px" :model="passwordForm" style="width: 320px">
           <el-form-item label="旧密码">
             <el-input
@@ -60,6 +63,7 @@
 export default {
   data: function () {
     return {
+      issuer: process.env.VUE_APP_SSO_ISSUER,
       infoForm: {
         nickname: this.$store.state.userInfo.nickname,
         intro: this.$store.state.userInfo.intro,

@@ -26,3 +26,7 @@ application-dev.yml
 *.jwk
 
 !aurora-auth/src/test/
+!aurora-springboot/src/test/
+
+/aurora-auth/auth.env
+/aurora-auth/bundle/

@@ -21,8 +21,7 @@ public class AccountRepository {
 
     public Optional<Credentials> passwordAccount(String username) {
         return db.query("""
-                SELECT a.id, a.password, i.is_disable FROM t_user_auth a
-                JOIN t_user_info i ON i.id = a.user_info_id
+                SELECT a.id, a.password, a.is_disable FROM auth_account a
                 WHERE a.login_type = ? AND a.username = ?
                 """, (rs, row) -> new Credentials(account(rs), rs.getString("password")), EMAIL_TYPE, username)
                 .stream().findFirst();
@@ -30,16 +29,15 @@ public class AccountRepository {
 
     public Optional<String> activePassword(long authId) {
         return db.query("""
-                SELECT a.password FROM t_user_auth a JOIN t_user_info i ON i.id = a.user_info_id
-                WHERE a.id = ? AND a.login_type = ? AND i.is_disable = 0
+                SELECT a.password FROM auth_account a
+                WHERE a.id = ? AND a.login_type = ? AND a.is_disable = 0
                 """, (rs, row) -> rs.getString(1), authId, EMAIL_TYPE).stream().findFirst();
     }
 
     public Optional<Account> findSocial(SocialUserInfo identity) {
         return db.query("""
-                SELECT a.id, i.is_disable FROM t_user_social s
-                JOIN t_user_auth a ON a.id = s.auth_id
-                JOIN t_user_info i ON i.id = a.user_info_id
+                SELECT a.id, a.is_disable FROM t_user_social s
+                JOIN auth_account a ON a.id = s.auth_id
                 WHERE s.provider = ? AND s.subject_id = ?
                 """, (rs, row) -> account(rs), identity.provider(), identity.subject()).stream().findFirst();
     }
@@ -52,18 +50,14 @@ public class AccountRepository {
         return db.queryForList("SELECT provider FROM t_user_social WHERE auth_id = ?", String.class, authId);
     }
 
-    public long createUser(String nickname, String username, int loginType) {
-        long info = insert("INSERT INTO t_user_info(nickname, create_time) VALUES (?, NOW())", nickname);
-        long auth = insert("""
-                INSERT INTO t_user_auth(user_info_id, username, password, login_type, create_time)
-                VALUES (?, ?, '!', ?, NOW())
-                """, info, username, loginType);
-        int roles = db.update("""
-                INSERT INTO t_user_role(user_id, role_id)
-                SELECT ?, id FROM t_role WHERE role_name = 'user' AND is_disable = 0
-                """, info);
-        if (roles != 1) throw new IllegalStateException("Expected exactly one active user role");
-        return auth;
+    public long createUser(String username, String hash, int loginType) {
+        return insert("INSERT INTO auth_account(username, password, login_type) VALUES (?, ?, ?)",
+                username, hash, loginType);
+    }
+
+    public boolean changePassword(long id, String oldHash, String newHash) {
+        return db.update("UPDATE auth_account SET password=? WHERE id=? AND password=? AND is_disable=0",
+                newHash, id, oldHash) == 1;
     }
 
     private long insert(String sql, Object... values) {
@@ -86,7 +80,7 @@ public class AccountRepository {
     }
 
     public void recordLogin(long authId, java.time.Instant time, String ip) {
-        db.update("UPDATE t_user_auth SET last_login_time = ?, ip_address = ? WHERE id = ?",
+        db.update("UPDATE auth_account SET last_login_time = ?, ip_address = ? WHERE id = ?",
                 Timestamp.from(time), ip, authId);
     }
 }

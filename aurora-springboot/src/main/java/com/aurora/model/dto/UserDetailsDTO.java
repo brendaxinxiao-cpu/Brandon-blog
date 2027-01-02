@@ -29,6 +29,8 @@ public class UserDetailsDTO implements UserDetails {
 
     private Integer userInfoId;
 
+    private Integer authSubject;
+
     private String email;
 
     private Integer loginType;

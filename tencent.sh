@@ -32,7 +32,7 @@ done
 if grep -q '="/admin/' "$stage/out/admin/index.html"; then echo 'Unexpected admin base'; exit 1; fi
 (
   cd aurora-springboot
-  mvn -B clean package -DskipTests "-Drelease.id=$id"
+  mvn -B clean package "-Drelease.id=$id"
   tr -d '\r' < target/classes/META-INF/build-info.properties | grep -Fxq "build.releaseId=$id" || {
     echo 'Release metadata missing or incorrect' >&2
     exit 1

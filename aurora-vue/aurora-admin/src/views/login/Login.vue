@@ -2,7 +2,7 @@
   <div class="login-container">
     <div class="login-card">
       <div class="login-title">管理员登录</div>
-      <el-form status-icon :model="loginForm" :rules="rules" ref="ruleForm" class="login-form">
+      <el-form v-if="!ssoEnabled" status-icon :model="loginForm" :rules="rules" ref="ruleForm" class="login-form">
         <el-form-item prop="username">
           <el-input
             v-model="loginForm.username"
@@ -19,8 +19,8 @@
             @keyup.enter.native="login" />
         </el-form-item>
       </el-form>
-      <el-button type="primary" @click="login">登录</el-button>
-      <el-button v-if="ssoEnabled" @click="loginSso">统一登录</el-button>
+      <el-button v-if="!ssoEnabled" type="primary" @click="login">登录</el-button>
+      <el-button type="primary" v-if="ssoEnabled" @click="loginSso">统一登录</el-button>
     </div>
   </div>
 </template>

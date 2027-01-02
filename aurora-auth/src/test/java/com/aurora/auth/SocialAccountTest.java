@@ -45,14 +45,33 @@ class SocialAccountTest {
     @BeforeEach
     void setup() {
         db.execute("DROP ALL OBJECTS");
-        db.execute("CREATE TABLE t_user_info(id INT AUTO_INCREMENT PRIMARY KEY, nickname VARCHAR(50), create_time TIMESTAMP, is_disable INT DEFAULT 0)");
-        db.execute("CREATE TABLE t_user_auth(id INT AUTO_INCREMENT PRIMARY KEY, user_info_id INT, username VARCHAR(50) UNIQUE, password VARCHAR(100), login_type INT, create_time TIMESTAMP)");
+        db.execute("CREATE TABLE auth_account(id INT AUTO_INCREMENT PRIMARY KEY, username VARCHAR(191) UNIQUE, password VARCHAR(100), login_type INT, is_disable INT DEFAULT 0)");
         db.execute("CREATE TABLE t_user_social(provider VARCHAR(20), subject_id VARCHAR(64), auth_id INT, PRIMARY KEY(provider, subject_id), UNIQUE(auth_id, provider))");
-        db.execute("CREATE TABLE t_user_role(user_id INT, role_id INT)");
-        db.execute("CREATE TABLE t_role(id INT, role_name VARCHAR(20), is_disable INT)");
-        db.update("INSERT INTO t_role VALUES (1, 'admin', 0), (8, 'user', 0)");
-        db.update("INSERT INTO t_user_info(nickname) VALUES ('Owner')");
-        db.update("INSERT INTO t_user_auth(user_info_id, username, password, login_type) VALUES (1, 'same@example.org', ?, 1)", passwords.encode("test-password"));
+        db.update("INSERT INTO auth_account(username, password, login_type) VALUES ('same@example.org', ?, 1)", passwords.encode("test-password"));
+    }
+
+    @Test
+    void registersAndChangesPasswordWithoutAnyBlogTables() {
+        var controller = new PasswordAccounts(new AccountRepository(db), passwords,
+                org.mockito.Mockito.mock(com.aurora.auth.config.BusinessLogout.class));
+        var flash = new org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap();
+        controller.register("github:42", "long-test-password", flash);
+        controller.register("someone", "short", flash);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM auth_account", Integer.class)).isOne();
+        controller.register("someone", "long-test-password", flash);
+        controller.register("someone", "other-test-password", flash);
+        var repo = new AccountRepository(db);
+        var created = repo.passwordAccount("someone").orElseThrow();
+        assertThat(passwords.matches("long-test-password", created.passwordHash())).isTrue();
+        var auth = org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+                .authenticated(String.valueOf(created.account().id()), null, List.of());
+        var req = new org.springframework.mock.web.MockHttpServletRequest();
+        var resp = new org.springframework.mock.web.MockHttpServletResponse();
+        assertThat(controller.change("wrong", "updated-password", auth, req, resp, flash)).isEqualTo("redirect:/");
+        assertThat(controller.change("long-test-password", "updated-password", auth, req, resp, flash))
+                .isEqualTo("redirect:/login?logout");
+        assertThat(passwords.matches("updated-password", repo.activePassword(created.account().id()).orElseThrow())).isTrue();
+        assertThat(repo.changePassword(created.account().id(), created.passwordHash(), "stale")).isFalse();
     }
 
     @Test
@@ -61,7 +80,7 @@ class SocialAccountTest {
         assertThat(first).isNotEqualTo(1L);
         assertThat(accounts.loginOrRegister(github)).isEqualTo(first);
         assertThat(accounts.loginOrRegister(gitee)).isNotIn(1L, first);
-        assertThat(db.queryForList("SELECT role_id FROM t_user_role", Integer.class)).containsExactly(8, 8);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM auth_account", Integer.class)).isEqualTo(3);
     }
 
     @Test
@@ -81,17 +100,16 @@ class SocialAccountTest {
     @Test
     void disabledOwnerCannotLoginOrLink() {
         accounts.bind(1, github);
-        db.update("UPDATE t_user_info SET is_disable=1");
+        db.update("UPDATE auth_account SET is_disable=1");
         assertThatThrownBy(() -> accounts.loginOrRegister(github)).isInstanceOf(OAuth2AuthenticationException.class);
         assertThatThrownBy(() -> accounts.bind(1, gitee)).isInstanceOf(OAuth2AuthenticationException.class);
     }
 
     @Test
     void incompleteRegistrationRollsBack() {
-        db.update("UPDATE t_role SET is_disable=1");
-        assertThatThrownBy(() -> accounts.loginOrRegister(github)).isInstanceOf(IllegalStateException.class);
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM t_user_info", Integer.class)).isOne();
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM t_user_auth", Integer.class)).isOne();
+        db.execute("ALTER TABLE t_user_social ADD CONSTRAINT reject_test CHECK (subject_id <> '42')");
+        assertThatThrownBy(() -> accounts.loginOrRegister(github)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM auth_account", Integer.class)).isOne();
         assertThat(db.queryForObject("SELECT COUNT(*) FROM t_user_social", Integer.class)).isZero();
     }
 }

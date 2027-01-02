@@ -32,6 +32,8 @@ import static com.aurora.constant.RedisConstant.BUSINESS_SESSION;
 @Service
 public class TokenServiceImpl implements TokenService {
 
+    private static final String BLOG_SESSION = "aurora:blog:session:";
+
     @Value("${aurora.oidc.enabled:false}")
     private boolean oidcEnabled;
 
@@ -46,25 +48,37 @@ public class TokenServiceImpl implements TokenService {
 
     @Override
     public String createToken(UserDetailsDTO userDetailsDTO) {
+        if (oidcEnabled && userDetailsDTO.getAuthSubject() == null) throw new IllegalStateException("OIDC required");
         refreshToken(userDetailsDTO);
         String userId = userDetailsDTO.getId().toString();
-        return createToken(userId);
+        return issue(userId, userDetailsDTO.getAuthSubject());
     }
 
     @Override
     public String createToken(String subject) {
+        if (oidcEnabled) throw new IllegalStateException("OIDC required");
+        return issue(subject, null);
+    }
+
+    private String issue(String subject, Integer authSubject) {
         SignatureAlgorithm signatureAlgorithm = SignatureAlgorithm.HS256;
         SecretKey secretKey = generalKey();
         JwtBuilder jwt = Jwts.builder().setId(getUuid()).setSubject(subject)
                 .setIssuer("huaweimian");
         if (oidcEnabled) {
             // Both clients share a generation until logout. Each JWT also has its own deadline.
-            String key = BUSINESS_SESSION + subject;
+            String key = BLOG_SESSION + subject;
             Duration lifetime = Duration.ofSeconds(EXPIRE_TIME);
             sessions.opsForValue().setIfAbsent(key, getUuid(), lifetime);
             String generation = sessions.opsForValue().get(key);
             if (generation == null) throw new IllegalStateException("Login session ended");
             sessions.expire(key, lifetime);
+            String shared = BUSINESS_SESSION + authSubject;
+            sessions.opsForValue().setIfAbsent(shared, getUuid(), lifetime);
+            String authGeneration = sessions.opsForValue().get(shared);
+            if (authGeneration == null) throw new IllegalStateException("Auth session ended");
+            sessions.expire(shared, lifetime);
+            jwt.claim("authId", authSubject.toString()).claim("authSid", authGeneration);
             jwt.claim("sid", generation).setExpiration(new Date(System.currentTimeMillis() + lifetime.toMillis()));
         }
         return jwt.signWith(signatureAlgorithm, secretKey).compact();
@@ -106,7 +120,11 @@ public class TokenServiceImpl implements TokenService {
             String userId = claims.getSubject();
             String sid = claims.get("sid", String.class);
             if (oidcEnabled || sid != null) {
-                if (sid == null || !sid.equals(sessions.opsForValue().get(BUSINESS_SESSION + userId))) {
+                String authId = claims.get("authId", String.class);
+                String authSid = claims.get("authSid", String.class);
+                if (sid == null || authId == null || authSid == null
+                        || !sid.equals(sessions.opsForValue().get(BLOG_SESSION + userId))
+                        || !authSid.equals(sessions.opsForValue().get(BUSINESS_SESSION + authId))) {
                     return null;
                 }
             }
@@ -117,7 +135,7 @@ public class TokenServiceImpl implements TokenService {
 
     @Override
     public void delLoginUser(Integer userId) {
-        sessions.delete(BUSINESS_SESSION + userId);
+        sessions.delete(BLOG_SESSION + userId);
         redisService.hDel(LOGIN_USER, String.valueOf(userId));
     }
 

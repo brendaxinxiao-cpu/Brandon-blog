@@ -53,7 +53,7 @@ public class AuthApplication {
     @Bean
     SecurityFilterChain login(HttpSecurity http, ObjectProvider<ClientRegistrationRepository> providers,
                               SocialAccounts accounts, BusinessLogout logoutHandler, LinkRequests links) throws Exception {
-        http.authorizeHttpRequests(auth -> auth.requestMatchers("/error", "/login", "/auth.css").permitAll()
+        http.authorizeHttpRequests(auth -> auth.requestMatchers("/error", "/login", "/register", "/auth.css").permitAll()
                 .anyRequest().authenticated())
             .formLogin(form -> form.loginPage("/login").permitAll())
             .logout(logout -> logout
@@ -96,6 +96,10 @@ public class AuthApplication {
 
     @Bean
     OAuth2AuthorizationService authorizations(JdbcTemplate jdbc, RegisteredClientRepository clients) {
+        // Fail before declaring a release healthy against the legacy view-based schema.
+        jdbc.queryForList("SELECT id, username, password, login_type, is_disable FROM auth_account WHERE 1=0");
+        jdbc.queryForList("SELECT provider, subject_id, auth_id FROM t_user_social WHERE 1=0");
+        jdbc.queryForList("SELECT id FROM oauth2_authorization WHERE 1=0");
         return new JdbcOAuth2AuthorizationService(jdbc, clients);
     }
 

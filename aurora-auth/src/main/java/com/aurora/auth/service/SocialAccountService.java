@@ -29,11 +29,8 @@ public class SocialAccountService {
             return existing.get().id();
         }
         // Never infer ownership or privileges from a third-party email or nickname.
-        String fallback = identity.provider() + "-" + identity.subject();
-        String nickname = identity.nickname();
-        if (nickname == null || !nickname.matches("[\\p{L}\\p{N}_. -]{1,50}")) nickname = fallback;
         try {
-            long id = accounts.createUser(nickname, identity.provider() + ":" + identity.subject(), strategy.loginType());
+            long id = accounts.createUser(identity.provider() + ":" + identity.subject(), "!", strategy.loginType());
             accounts.bind(id, identity);
             return id;
         } catch (DuplicateKeyException conflict) {

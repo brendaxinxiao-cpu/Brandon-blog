@@ -1,6 +1,7 @@
 package com.aurora.controller;
 
 import com.aurora.entity.UserAuth;
+import com.aurora.service.impl.BlogIdentityService;
 import com.aurora.exception.BizException;
 import com.aurora.mapper.UserAuthMapper;
 import com.aurora.model.dto.UserDetailsDTO;
@@ -29,6 +30,7 @@ import java.util.Map;
 @RestController
 @ConditionalOnProperty(name = "aurora.oidc.enabled", havingValue = "true")
 public class SsoController {
+    private final BlogIdentityService identities;
     private final UserAuthMapper users;
     private final UserDetailServiceImpl details;
     private final TokenService tokens;
@@ -37,10 +39,11 @@ public class SsoController {
     private final String admin;
     private final RestTemplate http;
 
-    public SsoController(UserAuthMapper users, UserDetailServiceImpl details, TokenService tokens,
+    public SsoController(BlogIdentityService identities, UserAuthMapper users, UserDetailServiceImpl details, TokenService tokens,
                          @Value("${AUTH_ISSUER}") String issuer,
                          @Value("${BLOG_REDIRECT_URI}") String blog,
                          @Value("${ADMIN_REDIRECT_URI}") String admin) {
+        this.identities = identities;
         this.users = users;
         this.details = details;
         this.tokens = tokens;
@@ -70,13 +73,17 @@ public class SsoController {
         } catch (RestClientException | NumberFormatException ex) {
             throw new BizException("统一登录授权失败，请重新登录");
         }
-        UserAuth user = users.selectById(id);
+        UserAuth user = users.selectById(identities.resolve(issuer, id, backstage));
         if (user == null) throw new BizException("账号不存在");
         UserDetailsDTO principal = details.convertUserDetail(user, request);
         if (!Integer.valueOf(0).equals(principal.getIsDisable())
                 || (backstage && !principal.getRoles().contains("admin"))) {
             throw new BizException("账号已禁用或没有访问权限");
         }
+        users.updateById(UserAuth.builder().id(user.getId()).lastLoginTime(principal.getLastLoginTime())
+                .ipAddress(principal.getIpAddress()).ipSource(principal.getIpSource()).build());
+        principal.setPassword(null);
+        principal.setAuthSubject(id);
         UserInfoDTO result = BeanCopyUtil.copyObject(principal, UserInfoDTO.class);
         result.setToken(tokens.createToken(principal));
         return ResultVO.ok(result);
@@ -98,6 +105,10 @@ public class SsoController {
         Map<?, ?> info = http.exchange(issuer + "/userinfo", HttpMethod.GET,
                 new HttpEntity<>(headers), Map.class).getBody();
         if (info == null) throw new BizException("身份信息为空");
-        return Integer.valueOf(String.valueOf(info.get("sub")));
+        Object sub = info.get("sub");
+        if (!(sub instanceof String) || !((String) sub).matches("[1-9][0-9]{0,9}")) {
+            throw new BizException("身份标识无效");
+        }
+        return Integer.valueOf((String) sub);
     }
 }

@@ -12,6 +12,11 @@
   <h1 th:text="${manage ? '账号管理' : '退出统一登录'}"></h1>
   <p role="alert" th:if="${notice}" th:text="${notice}"></p>
   <p th:if="${manage and !canLink}">此账号没有可验证的邮箱密码，暂不支持管理绑定。</p>
+  <form th:if="${canLink}" method="post" th:action="@{/account/password}">
+    <label>当前密码<input type="password" name="current" autocomplete="current-password" required></label>
+    <label>新密码（至少 12 个字符，最多 72 字节）<input type="password" name="password" autocomplete="new-password" minlength="12" required></label>
+    <button type="submit">修改密码并退出</button>
+  </form>
   <section th:if="${canLink and !platforms.empty}">
     <p>使用原邮箱账号的密码确认绑定或解绑。第三方注册的独立账号不能直接合并。</p>
     <form th:each="platform : ${platforms}" th:with="linked=${bindings.contains(platform.id)}"
@@ -21,7 +26,7 @@
       <button type="submit" th:text="|${linked ? '解除绑定' : '授权绑定'} ${platform.label}|"></button>
     </form>
   </section>
-  <p>确认后将退出当前浏览器的统一登录，并清除该账号在博客和后台共用的登录缓存。</p>
+  <p>确认后将退出当前浏览器的统一登录，并使博客和后台的现有令牌失效。</p>
   <form method="post" th:action="@{/logout}">
     <button type="submit">退出统一登录</button>
   </form>

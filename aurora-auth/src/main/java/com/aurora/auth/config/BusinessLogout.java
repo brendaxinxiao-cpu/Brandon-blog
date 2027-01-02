@@ -11,7 +11,6 @@ import org.springframework.stereotype.Component;
 public class BusinessLogout implements LogoutHandler {
     // Shared with the JDK 8 API's RedisConstant.
     private static final String BUSINESS_SESSION = "aurora:auth:business:";
-    private static final String LOGIN_USER = "login_user";
     private final StringRedisTemplate redis;
 
     public BusinessLogout(StringRedisTemplate redis) {
@@ -23,6 +22,5 @@ public class BusinessLogout implements LogoutHandler {
         if (authentication == null) return;
         String id = authentication.getName();
         redis.delete(BUSINESS_SESSION + id);
-        redis.opsForHash().delete(LOGIN_USER, id);
     }
 }
