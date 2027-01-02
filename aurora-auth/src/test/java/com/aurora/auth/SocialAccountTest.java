@@ -4,6 +4,12 @@ import com.aurora.auth.repository.AccountRepository;
 import com.aurora.auth.service.SocialAccountService;
 import com.aurora.auth.social.*;
 import java.util.List;
+import com.aurora.auth.config.BusinessLogout;
+import org.springframework.session.FindByIndexNameSessionRepository;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.ui.ExtendedModelMap;
+import static org.mockito.Mockito.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,7 +59,8 @@ class SocialAccountTest {
     @Test
     void registersAndChangesPasswordWithoutAnyBlogTables() {
         var controller = new PasswordAccounts(new AccountRepository(db), passwords,
-                org.mockito.Mockito.mock(com.aurora.auth.config.BusinessLogout.class));
+                org.mockito.Mockito.mock(com.aurora.auth.config.BusinessLogout.class),
+                org.mockito.Mockito.mock(org.springframework.session.FindByIndexNameSessionRepository.class));
         var flash = new org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap();
         controller.register("github:42", "long-test-password", flash);
         controller.register("someone", "short", flash);
@@ -111,5 +118,34 @@ class SocialAccountTest {
         assertThatThrownBy(() -> accounts.loginOrRegister(github)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM auth_account", Integer.class)).isOne();
         assertThat(db.queryForObject("SELECT COUNT(*) FROM t_user_social", Integer.class)).isZero();
+    }
+
+    @Test
+    void emailCodesAreSingleUseAndBoundToPurpose() {
+        var repo = new AccountRepository(db);
+        var redis = mock(StringRedisTemplate.class, RETURNS_DEEP_STUBS);
+        var sessions = mock(FindByIndexNameSessionRepository.class);
+        var logout = mock(BusinessLogout.class);
+        var controller = new CredentialPages(repo, passwords, redis, null, "", logout, sessions);
+        var model = new ExtendedModelMap();
+        var request = new MockHttpServletRequest();
+        String email = "new@example.org";
+        when(redis.opsForValue().getAndDelete("aurora:auth:code:register:" + email))
+                .thenReturn("12345678").thenReturn(null);
+        assertThat(controller.submit(CredentialPages.Action.register, email, "12345678",
+                "first-password", model, request)).isEqualTo("redirect:/login?registered");
+        assertThat(controller.submit(CredentialPages.Action.reset, email, "12345678",
+                "other-password", model, request)).isEqualTo("credentials");
+        var owner = repo.passwordAccount(email).orElseThrow();
+        assertThat(passwords.matches("first-password", owner.passwordHash())).isTrue();
+        when(redis.opsForValue().getAndDelete("aurora:auth:code:reset:" + email))
+                .thenReturn("87654321").thenReturn(null);
+        assertThat(controller.submit(CredentialPages.Action.reset, email, "87654321",
+                "second-password", model, request)).isEqualTo("redirect:/login?changed");
+        verify(logout).revoke(Long.toString(owner.account().id()));
+        verify(sessions).findByPrincipalName(Long.toString(owner.account().id()));
+        assertThat(controller.submit(CredentialPages.Action.reset, email, "87654321",
+                "third-password", model, request)).isEqualTo("credentials");
+        assertThat(passwords.matches("second-password", repo.passwordAccount(email).orElseThrow().passwordHash())).isTrue();
     }
 }

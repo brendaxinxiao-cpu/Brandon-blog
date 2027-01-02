@@ -73,3 +73,9 @@
 | 本地登录后反复回到登录页 | 全程使用同一个主机名，勿混用 localhost 和 127.0.0.1。检查本地 HTTP 的 Cookie 配置 |
 
 页面源码位于 [登录模板](src/main/resources/templates/login.html)、[账号与退出模板](src/main/resources/templates/account.html) 和 [公共样式](src/main/resources/static/auth.css)。生产部署、回退和测试细节见 [完整文档](README.md)。
+
+## 邮箱注册和找回密码
+
+在认证中心登录页选择「邮箱注册」或「忘记密码」，输入邮箱并获取验证码。验证码 5 分钟有效，提交一次后失效，注册和重置使用不同的验证码。新密码至少 12 个字符，最多 72 个 UTF-8 字节。修改或重置密码后需要重新登录。仅使用用户名或第三方登录的账号不能通过邮箱找回。
+
+在 Auth 服务端设置 `SPRING_MAIL_HOST`、`SPRING_MAIL_PORT`、`SPRING_MAIL_USERNAME`、`SPRING_MAIL_PASSWORD`、`AUTH_MAIL_FROM`，按服务商要求开启 SMTP TLS。启用前请核实所有迁移账号的登录邮箱归属，尤其是管理员及演示账号。未配置 SMTP 时可继续使用用户名注册和已有账号登录。Redis 需支持 GETDEL（6.2+）和 Spring Session 的索引会话，升级时建议重新登录。

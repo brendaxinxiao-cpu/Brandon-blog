@@ -53,7 +53,7 @@ public class AuthApplication {
     @Bean
     SecurityFilterChain login(HttpSecurity http, ObjectProvider<ClientRegistrationRepository> providers,
                               SocialAccounts accounts, BusinessLogout logoutHandler, LinkRequests links) throws Exception {
-        http.authorizeHttpRequests(auth -> auth.requestMatchers("/error", "/login", "/register", "/auth.css").permitAll()
+        http.authorizeHttpRequests(auth -> auth.requestMatchers("/error", "/login", "/register", "/credentials", "/credentials/code", "/auth.css").permitAll()
                 .anyRequest().authenticated())
             .formLogin(form -> form.loginPage("/login").permitAll())
             .logout(logout -> logout
