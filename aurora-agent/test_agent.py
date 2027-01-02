@@ -30,9 +30,15 @@ class AgentTest(unittest.TestCase):
             self.assertEqual(client.post(path, json=body).status_code, 401)
             client.headers["Authorization"] = "Bearer test"
             for user, session in [(1, "first"), (1, "first"), (2, "first"), (1, "other")]:
-                result = client.post(path, json=dict(body, user_id=user, session_id=session))
+                payload = dict(body, user_id=user, session_id=session)
+                if not calls:
+                    payload["passages"] = [dict(articleId=42, title="示例", position=0, content="检索片段ABC")]
+                result = client.post(path, json=payload)
                 self.assertIn("event: done", result.text)
                 self.assertIn("你好", result.text)
+            self.assertIn("检索片段ABC", calls[0][-1]["content"])
+            self.assertNotIn("检索片段ABC", str(calls[1]))
+            self.assertEqual(calls[1][1]["content"], "你好")
             self.assertIn("小极光", calls[0][0]["content"])
             self.assertEqual([len(c) for c in calls], [2, 4, 2, 2])
             self.assertEqual(calls[1][-2]["content"], "你好呀")

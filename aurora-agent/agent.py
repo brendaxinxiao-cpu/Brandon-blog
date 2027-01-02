@@ -1,4 +1,5 @@
 import asyncio
+import json
 from contextlib import aclosing
 from pathlib import Path
 
@@ -21,15 +22,18 @@ class LocalCounter(TokenCounter):
         return None
 
 
-async def reply(llm, history: list[Message], text: str):
+async def reply(llm, history: list[Message], text: str, passages=None):
     agent = SimpleAgent(
         "Aurora", llm, system_prompt=PERSONA, enable_tool_calling=False,
         components=AgentComponents(token_counter=LocalCounter()),
     )
     for message in history:
         agent.add_message(message)
+    prompt = text
+    if passages:
+        prompt = json.dumps({"question": text, "passages": passages}, ensure_ascii=False)
     parts = []
-    async with aclosing(agent.arun_stream(text)) as events:
+    async with aclosing(agent.arun_stream(prompt)) as events:
         async for event in events:
             if event.type == StreamEventType.LLM_CHUNK:
                 chunk = event.data["chunk"]

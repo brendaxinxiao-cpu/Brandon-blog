@@ -27,7 +27,15 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan)
 
 
+class Passage(BaseModel):
+    articleId: int = Field(gt=0)
+    title: str
+    position: int = Field(ge=0)
+    content: str = Field(min_length=1, max_length=800)
+
+
 class Chat(BaseModel):
+    passages: list[Passage] = Field(default_factory=list, max_length=4)
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     user_id: int = Field(gt=0)
     session_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,64}$")
@@ -52,7 +60,10 @@ async def chat(body: Chat, authorization: str = Header(default="")):
         history = list(state.sessions.get(key, []))
         try:
             yield ": ready\n\n"
-            async with asyncio.timeout(55), aclosing(reply(state.llm, history, body.message)) as chunks:
+            context = [item.model_dump() for item in body.passages]
+            async with asyncio.timeout(55), aclosing(
+                reply(state.llm, history, body.message, context)
+            ) as chunks:
                 async for chunk in chunks:
                     yield event("message", content=chunk)
             state.sessions[key] = history

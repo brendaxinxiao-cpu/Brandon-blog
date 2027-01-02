@@ -1,8 +1,10 @@
 package com.aurora.controller;
 
 import com.aurora.model.dto.UserDetailsDTO;
+import com.aurora.rag.ArticleIndex;
 import com.aurora.util.UserUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import okhttp3.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
@@ -24,13 +26,15 @@ public class AgentController {
             .retryOnConnectionFailure(false).build();
     private final Semaphore slots = new Semaphore(8);
     private final ObjectMapper mapper;
+    private final ArticleIndex index;
     private final String url;
     private final String token;
 
-    public AgentController(ObjectMapper mapper,
+    public AgentController(ObjectMapper mapper, ArticleIndex index,
                            @Value("${aurora.agent.url:http://127.0.0.1:8010}") String url,
                            @Value("${aurora.agent.token:}") String token) {
         this.mapper = mapper;
+        this.index = index;
         this.url = url;
         this.token = token;
     }
@@ -58,17 +62,25 @@ public class AgentController {
             return;
         }
         Integer userId = ((UserDetailsDTO) auth.getPrincipal()).getId();
-        String json = mapper.createObjectNode().put("user_id", userId)
-                .put("session_id", chat.session_id).put("message", chat.message).toString();
-        Request request = new Request.Builder().url(url + "/api/v1/agent/chat")
-                .header("Authorization", "Bearer " + token)
-                .post(RequestBody.create(json, MediaType.get("application/json"))).build();
-
         // Bound the number of servlet threads occupied by live streams.
         if (!slots.tryAcquire()) {
             response.setStatus(429);
             return;
         }
+        try {
+            ObjectNode payload = mapper.createObjectNode().put("user_id", userId)
+                    .put("session_id", chat.session_id).put("message", chat.message);
+            payload.set("passages", mapper.valueToTree(index.search(chat.message)));
+            Request request = new Request.Builder().url(url + "/api/v1/agent/chat")
+                    .header("Authorization", "Bearer " + token)
+                    .post(RequestBody.create(payload.toString(), MediaType.get("application/json"))).build();
+            forward(request, response);
+        } finally {
+            slots.release();
+        }
+    }
+
+    private void forward(Request request, HttpServletResponse response) throws IOException {
         try (Response upstream = client.newCall(request).execute()) {
             if (!upstream.isSuccessful() || upstream.body() == null ||
                     !upstream.header("Content-Type", "").startsWith("text/event-stream")) {
@@ -92,8 +104,6 @@ public class AgentController {
                 response.getOutputStream().write(("\n\nevent: error\ndata: {\"code\":\"upstream_error\"}\n\n")
                         .getBytes(StandardCharsets.UTF_8));
             }
-        } finally {
-            slots.release();
         }
     }
 }

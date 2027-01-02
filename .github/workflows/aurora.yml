@@ -54,7 +54,7 @@ jobs:
     if: github.ref == 'refs/heads/master'
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     environment: production
     env:
       RELEASE: ${{ needs.build.outputs.release }}
@@ -88,7 +88,11 @@ jobs:
           opts=(-i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15)
           target=root@43.139.138.244
           dir=/opt/aurora/releases/$RELEASE
-          ssh "${opts[@]}" "$target" "umask 077; mkdir -p /opt/aurora/releases && mkdir '$dir'"
-          scp "${opts[@]}" release.tar.gz "$target:$dir/"
-          ssh "${opts[@]}" "$target" "bash -s -- $RELEASE $DIGEST" < tencent-activate.sh
+          echo "[deploy] Creating remote release directory $dir"
+          ssh "${opts[@]}" -o ServerAliveInterval=30 -o ServerAliveCountMax=6 "$target" "umask 077; mkdir -p /opt/aurora/releases && mkdir '$dir'"
+          echo "[deploy] Uploading release.tar.gz"
+          scp -v "${opts[@]}" -o ServerAliveInterval=30 -o ServerAliveCountMax=6 release.tar.gz "$target:$dir/"
+          echo "[deploy] Upload complete; activating release $RELEASE"
+          ssh "${opts[@]}" -o ServerAliveInterval=30 -o ServerAliveCountMax=6 "$target" "bash -s -- $RELEASE $DIGEST" < tencent-activate.sh
+          echo "[deploy] Release activation completed"
           echo "Deployed $GITHUB_SHA as $RELEASE" >> "$GITHUB_STEP_SUMMARY"

@@ -26,4 +26,5 @@ yarn-error.log*
 
 target
 test
+!/aurora-springboot/src/test/
 application-dev.yml

@@ -1,6 +1,8 @@
 package com.aurora.service.impl;
 
 import com.alibaba.fastjson.JSON;
+import com.aurora.rag.ArticleIndex;
+import org.springframework.context.ApplicationEventPublisher;
 import com.aurora.model.dto.*;
 import com.aurora.entity.Article;
 import com.aurora.entity.ArticleTag;
@@ -50,6 +52,9 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
 
     @Autowired
     private ArticleMapper articleMapper;
+
+    @Autowired
+    private ApplicationEventPublisher events;
 
     @Autowired
     private ArticleTagMapper articleTagMapper;
@@ -247,6 +252,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         article.setUserId(UserUtil.getUserDetailsDTO().getUserInfoId());
         this.saveOrUpdate(article);
         saveArticleTag(articleVO, article.getId());
+        events.publishEvent(new ArticleIndex.Changed(Collections.singletonList(article.getId())));
         if (article.getStatus().equals(1)) {
             rabbitTemplate.convertAndSend(SUBSCRIBE_EXCHANGE, "*", new Message(JSON.toJSONBytes(article.getId()), new MessageProperties()));
         }
@@ -263,6 +269,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateArticleDelete(DeleteVO deleteVO) {
         List<Article> articles = deleteVO.getIds().stream()
                 .map(id -> Article.builder()
@@ -271,6 +278,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
                         .build())
                 .collect(Collectors.toList());
         this.updateBatchById(articles);
+        events.publishEvent(new ArticleIndex.Changed(deleteVO.getIds()));
     }
 
     @Override
@@ -279,6 +287,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         articleTagMapper.delete(new LambdaQueryWrapper<ArticleTag>()
                 .in(ArticleTag::getArticleId, articleIds));
         articleMapper.deleteBatchIds(articleIds);
+        events.publishEvent(new ArticleIndex.Changed(articleIds));
     }
 
     @Override
