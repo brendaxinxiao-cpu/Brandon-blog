@@ -15,7 +15,7 @@
       </DropdownMenu>
     </Dropdown>
     <template v-if="userInfo === ''">
-      <span class="mr-3" @click="openLoginDialog">{{ t('settings.login') }}</span>
+      <span class="mr-3" @click="ssoEnabled ? loginSso() : openLoginDialog()">{{ t('settings.login') }}</span>
     </template>
     <template v-if="userInfo !== ''">
       <Dropdown hover>
@@ -39,7 +39,8 @@
     </span>
   </div>
   <el-dialog v-model="loginDialogVisible" width="30%" :fullscreen="isMobile">
-    <el-form @keyup.enter.native="login">
+    <el-button v-if="ssoEnabled" class="mx-auto my-el-button" @click="loginSso">统一登录</el-button>
+    <el-form v-else @keyup.enter.native="login">
       <el-form-item model="userInfo" class="mt-5">
         <el-input v-model="loginInfo.username" placeholder="邮箱" />
       </el-form-item>
@@ -126,6 +127,7 @@ import ThemeToggle from '@/components/ToggleSwitch/ThemeToggle.vue'
 import api from '@/api/api'
 import SearchModel from '@/components/SearchModel.vue'
 import { useSearchStore } from '@/stores/search'
+import { ssoEnabled, startSso, finishSso, exitSso } from '../../../../../sso'
 import config from '@/config/config'
 import { useI18n } from 'vue-i18n'
 import emitter from '@/utils/mitt'
@@ -205,6 +207,7 @@ export default defineComponent({
           userStore.token = ''
           userStore.accessArticles = []
           sessionStorage.removeItem('token')
+          if (exitSso('blog')) return
           proxy.$notify({
             title: 'Success',
             message: '登出成功',
@@ -267,6 +270,15 @@ export default defineComponent({
       searchStore.setOpenModal(status)
     }
 
+    const ssoError = () => proxy.$notify({ type: 'error', message: '统一登录失败，请重试' })
+    const loginSso = () => startSso('blog').catch(ssoError)
+    finishSso('blog').then(user => {
+      if (!user) return
+      userStore.userInfo = user
+      sessionStorage.setItem('token', user.token)
+      userStore.token = user.token
+      reactiveDate.loginDialogVisible = false
+    }).catch(ssoError)
     const qqLogin = () => {
       userStore.currentUrl = route.path
       reactiveDate.loginDialogVisible = false
@@ -328,6 +340,8 @@ export default defineComponent({
       userInfo: toRef(userStore.$state, 'userInfo'),
       isMobile: toRef(commonStore.$state, 'isMobile'),
       login,
+      ssoEnabled,
+      loginSso,
       qqLogin,
       logout,
       handleClick,

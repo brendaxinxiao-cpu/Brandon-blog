@@ -34,8 +34,13 @@ activate() {
   test -s "$config"
   test "$(stat -c %a "$config")" = 600
   if grep -q CHANGE_ME_ "$config"; then echo 'Incomplete production configuration'; exit 1; fi
+  oidc_args=()
+  if [[ -f /etc/aurora/oidc.env ]]; then
+    test "$(stat -c %a /etc/aurora/oidc.env)" = 600
+    oidc_args=(--env-file /etc/aurora/oidc.env)
+  fi
   # Keep a distinct name until the existing container has stopped.
-  candidate=$(docker create --name "$app-next-$id" --network bridge -p 8080:8080 \
+  candidate=$(docker create "${oidc_args[@]}" --name "$app-next-$id" --network bridge -p 8080:8080 \
     -v "$dir/blog.jar:/blog.jar:ro" -v "$config:/config/application-prod.yml:ro" \
     --entrypoint java "$image" -Duser.timezone=Asia/Shanghai -jar /blog.jar \
     --spring.config.location=file:/config/application-prod.yml)

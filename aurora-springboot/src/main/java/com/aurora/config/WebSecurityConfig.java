@@ -27,6 +27,9 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @EnableWebSecurity
 public class WebSecurityConfig extends WebSecurityConfigurerAdapter {
 
+    @org.springframework.beans.factory.annotation.Value("${aurora.oidc.enabled:false}")
+    private boolean oidcEnabled;
+
     @Autowired
     private AuthenticationEntryPoint authenticationEntryPoint;
 
@@ -65,7 +68,7 @@ public class WebSecurityConfig extends WebSecurityConfigurerAdapter {
 
     @Override
     protected void configure(HttpSecurity http) throws Exception {
-        http.formLogin()
+        if (!oidcEnabled) http.formLogin()
                 .loginProcessingUrl("/users/login")
                 .successHandler(authenticationSuccessHandler)
                 .failureHandler(authenticationFailureHandler);

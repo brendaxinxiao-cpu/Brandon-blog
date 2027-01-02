@@ -2,7 +2,7 @@
   <div class="login-container">
     <div class="login-card">
       <div class="login-title">管理员登录</div>
-      <el-form status-icon :model="loginForm" :rules="rules" ref="ruleForm" class="login-form">
+      <el-form v-if="!ssoEnabled" status-icon :model="loginForm" :rules="rules" ref="ruleForm" class="login-form">
         <el-form-item prop="username">
           <el-input
             v-model="loginForm.username"
@@ -19,16 +19,19 @@
             @keyup.enter.native="login" />
         </el-form-item>
       </el-form>
-      <el-button type="primary" @click="login">登录</el-button>
+      <el-button v-if="!ssoEnabled" type="primary" @click="login">登录</el-button>
+      <el-button type="primary" v-if="ssoEnabled" @click="loginSso">统一登录</el-button>
     </div>
   </div>
 </template>
 
 <script>
+import { ssoEnabled, startSso, finishSso } from '../../../../sso'
 import { generaMenu } from '@/assets/js/menu'
 export default {
   data: function () {
     return {
+      ssoEnabled,
       loginForm: {
         username: '',
         password: ''
@@ -39,7 +42,18 @@ export default {
       }
     }
   },
+  mounted() {
+    finishSso('admin').then(user => {
+      if (!user) return
+      this.$store.commit('login', user)
+      generaMenu()
+      this.$router.replace('/')
+    }).catch(() => this.$message.error('统一登录失败，请检查管理员权限'))
+  },
   methods: {
+    loginSso() {
+      startSso('admin').catch(() => this.$message.error('无法启动统一登录'))
+    },
     login() {
       this.$refs.ruleForm.validate((valid) => {
         if (valid) {
@@ -94,6 +108,7 @@ export default {
   margin-top: 1.2rem;
 }
 .login-card button {
+  margin-left: 0;
   margin-top: 1rem;
   width: 100%;
 }

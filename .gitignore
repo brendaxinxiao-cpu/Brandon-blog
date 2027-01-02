@@ -21,3 +21,12 @@ yarn-error.log*
 target
 test
 application-dev.yml
+
+# Local authentication signing keys
+*.jwk
+
+!aurora-auth/src/test/
+!aurora-springboot/src/test/
+
+/aurora-auth/auth.env
+/aurora-auth/bundle/

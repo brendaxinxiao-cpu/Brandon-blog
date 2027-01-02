@@ -21,6 +21,13 @@ import static com.aurora.constant.OptTypeConstant.UPDATE;
 @RestController
 public class UserAuthController {
 
+    @org.springframework.beans.factory.annotation.Value("${aurora.oidc.enabled:false}")
+    private boolean oidcEnabled;
+
+    private void requireLocalAccounts() {
+        if (oidcEnabled) throw new com.aurora.exception.BizException("请前往统一认证中心管理账号");
+    }
+
     @Autowired
     private UserAuthService userAuthService;
 
@@ -29,6 +36,7 @@ public class UserAuthController {
     @ApiImplicitParam(name = "username", value = "用户名", required = true, dataType = "String")
     @GetMapping("/users/code")
     public ResultVO<?> sendCode(String username) {
+        requireLocalAccounts();
         userAuthService.sendCode(username);
         return ResultVO.ok();
     }
@@ -48,6 +56,7 @@ public class UserAuthController {
     @ApiOperation(value = "用户注册")
     @PostMapping("/users/register")
     public ResultVO<?> register(@Valid @RequestBody UserVO userVO) {
+        requireLocalAccounts();
         userAuthService.register(userVO);
         return ResultVO.ok();
     }
@@ -56,6 +65,7 @@ public class UserAuthController {
     @ApiOperation(value = "修改密码")
     @PutMapping("/users/password")
     public ResultVO<?> updatePassword(@Valid @RequestBody UserVO user) {
+        requireLocalAccounts();
         userAuthService.updatePassword(user);
         return ResultVO.ok();
     }
@@ -64,6 +74,7 @@ public class UserAuthController {
     @ApiOperation(value = "修改管理员密码")
     @PutMapping("/admin/users/password")
     public ResultVO<?> updateAdminPassword(@Valid @RequestBody PasswordVO passwordVO) {
+        requireLocalAccounts();
         userAuthService.updateAdminPassword(passwordVO);
         return ResultVO.ok();
     }
@@ -77,6 +88,7 @@ public class UserAuthController {
     @ApiOperation(value = "qq登录")
     @PostMapping("/users/oauth/qq")
     public ResultVO<UserInfoDTO> qqLogin(@Valid @RequestBody QQLoginVO qqLoginVO) {
+        requireLocalAccounts();
         return ResultVO.ok(userAuthService.qqLogin(qqLoginVO));
     }
 

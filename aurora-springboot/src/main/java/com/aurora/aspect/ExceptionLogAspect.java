@@ -29,7 +29,8 @@ public class ExceptionLogAspect {
     @Autowired
     private ApplicationContext applicationContext;
 
-    @Pointcut("execution(* com.aurora.controller..*.*(..))")
+    // Never serialize authorization codes, PKCE verifiers or the servlet request.
+    @Pointcut("execution(* com.aurora.controller..*.*(..)) && !within(com.aurora.controller.SsoController)")
     public void exceptionLogPointcut() {
     }
 

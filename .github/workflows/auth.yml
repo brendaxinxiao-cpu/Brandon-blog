@@ -1,0 +1,100 @@
+name: Aurora Auth Tencent
+on:
+  push:
+    branches: [work, master]
+    paths: ['aurora-auth/**', '.github/workflows/auth.yml']
+  pull_request:
+    paths: ['aurora-auth/**', '.github/workflows/auth.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      digest: ${{ steps.package.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: aurora-auth/pom.xml
+      - id: package
+        working-directory: aurora-auth
+        run: |
+          set -euo pipefail
+          for script in tools/tencent-auth*.sh; do bash -n "$script"; done
+          mvn -B -ntp clean verify
+          mkdir bundle
+          cp target/aurora-auth-*.jar bundle/auth.jar
+          cp tools/tencent-auth.sh bundle/
+          cd bundle
+          sha256sum auth.jar tencent-auth.sh > SHA256SUMS
+          echo "digest=$(sha256sum SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: auth-${{ github.run_id }}
+          path: aurora-auth/bundle/
+          retention-days: 3
+          compression-level: 0
+          overwrite: true
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request' && vars.AUTH_DEPLOY_ENABLED == 'true'
+    environment: production
+    concurrency:
+      group: aurora-auth-production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: auth-${{ github.run_id }}
+      - name: Upload and activate on Tencent
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SSH_KEY: ${{ secrets.TENCENT_SSH_KEY }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          check_head() {
+            head_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)
+            if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
+              echo "::notice::Superseded by $head_sha, skipping activation"
+              exit 0
+            fi
+          }
+          check_head
+          [[ "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          echo "$DIGEST  SHA256SUMS" | sha256sum -c -
+          sha256sum -c SHA256SUMS
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key" "$key.hosts"' EXIT
+          printf '%s\n' "${SSH_KEY:?Missing TENCENT_SSH_KEY}" | tr -d '\r' > "$key"
+          unset SSH_KEY
+          echo '43.139.138.244 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEb1ZJlhMVEZHoD17XxIBLDDh5f1GSzO2y+rsjDjXQ1A' > "$key.hosts"
+          opts=(-i "$key" -o UserKnownHostsFile="$key.hosts" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 -o ServerAliveInterval=30)
+          host=root@43.139.138.244
+          dir=/opt/aurora-auth/releases/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT
+          ssh "${opts[@]}" "$host" "umask 077 && test -s /opt/aurora-auth/auth.env && test -s /opt/aurora-auth/signing.jwk && mkdir -p '$dir'"
+          for attempt in 1 2 3; do
+            if rsync --partial --checksum --no-whole-file --timeout=120 -e "ssh ${opts[*]}" auth.jar tencent-auth.sh SHA256SUMS "$host:$dir/"; then
+              break
+            fi
+            if (( attempt == 3 )); then exit 1; fi
+            sleep 10
+          done
+          check_head
+          ssh "${opts[@]}" "$host" "cd '$dir' && echo '$DIGEST  SHA256SUMS' | sha256sum -c - && sha256sum -c SHA256SUMS && bash tencent-auth.sh deploy"
+          echo "Deployed $GITHUB_SHA to $dir" >> "$GITHUB_STEP_SUMMARY"

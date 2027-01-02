@@ -30,6 +30,9 @@
           <el-tag type="success" v-if="scope.row.loginType == 1">邮箱</el-tag>
           <el-tag v-if="scope.row.loginType == 2">QQ</el-tag>
           <el-tag type="danger" v-if="scope.row.loginType == 3">微博</el-tag>
+          <el-tag type="info" v-if="scope.row.loginType == 4">GitHub</el-tag>
+          <el-tag type="success" v-if="scope.row.loginType == 5">Gitee</el-tag>
+          <el-tag type="info" v-if="scope.row.loginType == 6">统一账号</el-tag>
         </template>
       </el-table-column>
       <el-table-column prop="roles" label="用户角色" align="center">
@@ -129,7 +132,10 @@ export default {
         {
           type: 2,
           desc: 'QQ'
-        }
+        },
+        { type: 4, desc: 'GitHub' },
+        { type: 5, desc: 'Gitee' },
+        { type: 6, desc: '统一账号' }
       ],
       keywords: null,
       current: 1,

@@ -3,6 +3,7 @@ name: Aurora Tencent deployment
 on:
   push:
     branches: [master]
+    paths-ignore: ['aurora-auth/**', '.github/workflows/auth.yml']
   workflow_dispatch:
 
 permissions:
@@ -37,6 +38,8 @@ jobs:
             aurora-vue/aurora-admin/package-lock.json
       - name: Build blog, admin and backend
         id: bundle
+        env:
+          VUE_APP_SSO_ISSUER: ${{ vars.VUE_APP_SSO_ISSUER }}
         run: |
           bash tencent.sh --bundle
           cd target/tencent/*
