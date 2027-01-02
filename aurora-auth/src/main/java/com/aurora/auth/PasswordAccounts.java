@@ -18,14 +18,17 @@ class PasswordAccounts {
     private final AccountRepository accounts;
     private final PasswordEncoder encoder;
     private final BusinessLogout logout;
+    private final org.springframework.session.FindByIndexNameSessionRepository<?> sessions;
 
-    PasswordAccounts(AccountRepository accounts, PasswordEncoder encoder, BusinessLogout logout) {
+    PasswordAccounts(AccountRepository accounts, PasswordEncoder encoder, BusinessLogout logout,
+                     org.springframework.session.FindByIndexNameSessionRepository<?> sessions) {
+        this.sessions = sessions;
         this.accounts = accounts;
         this.encoder = encoder;
         this.logout = logout;
     }
 
-    private boolean valid(String password) {
+    static boolean valid(String password) {
         return !password.isBlank() && password.length() >= 12
                 && password.getBytes(StandardCharsets.UTF_8).length <= 72;
     }
@@ -56,6 +59,7 @@ class PasswordAccounts {
             flash.addFlashAttribute("notice", "修改失败，请检查当前密码和新密码格式");
             return "redirect:/";
         }
+        sessions.findByPrincipalName(auth.getName()).keySet().forEach(sessions::deleteById);
         logout.logout(request, response, auth);
         new SecurityContextLogoutHandler().logout(request, response, auth);
         return "redirect:/login?logout";

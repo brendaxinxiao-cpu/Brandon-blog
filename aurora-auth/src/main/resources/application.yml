@@ -16,6 +16,7 @@ spring:
   session:
     redis:
       namespace: aurora:auth:session
+      repository-type: indexed
 aurora:
   auth:
     issuer: ${AUTH_ISSUER}

@@ -20,7 +20,10 @@ public class BusinessLogout implements LogoutHandler {
     @Override
     public void logout(HttpServletRequest request, HttpServletResponse response, Authentication authentication) {
         if (authentication == null) return;
-        String id = authentication.getName();
+        revoke(authentication.getName());
+    }
+
+    public void revoke(String id) {
         redis.delete(BUSINESS_SESSION + id);
     }
 }
